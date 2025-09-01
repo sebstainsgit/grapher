@@ -65,8 +65,9 @@ int main()
 
 	glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
 	glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
-
 	glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+
+	glfwWindowHint(GL_SAMPLES, 8);
 
 	GLFWwindow* window = glfwCreateWindow(width, height, "Fuh", NULL, NULL);
 	if (window == NULL)
@@ -78,6 +79,8 @@ int main()
 	glfwMakeContextCurrent(window);
 
 	gladLoadGL();
+
+	glEnable(GL_MULTISAMPLE);
 
 	IMGUI_CHECKVERSION();
 	ImGui::CreateContext();
@@ -117,13 +120,13 @@ int main()
 		ImGui::Begin("I'm tuff");
 		ImGui::Text("You're also tuff twin");
 		maingraph.showlistimgui();
-
+ 
 		ImGui::InputText("= y", buffer, IM_ARRAYSIZE(buffer));
 
 		if (ImGui::Button("Evaluate")) {
 			std::string expr(buffer);
 			function parsedfunc = maingraph.fnparser.getfunc(expr);
-			graph_object lineVerts(&maingraph, samplingfrequency, std::array<GLfloat, 3>(BLUE), maingraph.fnparser.getfunc(expr), true);
+			graph_object lineVerts(&maingraph, samplingfrequency, randomColour(), maingraph.fnparser.getfunc(expr), true);
 
 			//clear buffer
 			buffer[0] = '\0';

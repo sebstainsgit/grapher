@@ -15,6 +15,7 @@ public:
 struct function {
     ASTNode* func;
     std::string string_func;
+    bool isbounded = false;
     GLfloat lb;
     bool lb_inclusive;
     GLfloat ub;

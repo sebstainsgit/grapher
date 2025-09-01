@@ -1,4 +1,5 @@
 ﻿#include "func_parser.h"
+#include "graph.h"
 
 std::unordered_map<std::string, double> constants = {
     {"pi", 3.141592653},
@@ -27,7 +28,6 @@ bool rightAssociative(char op) {
 
 tokens_bounded func_parser::tokenise(const std::string& expr) {
     std::vector<Token> tokens;
-    bool isbounded = false;
     auto fn = function();
 
     for (size_t i = 0; i < expr.size();) {
@@ -64,28 +64,63 @@ tokens_bounded func_parser::tokenise(const std::string& expr) {
         //constrains values for x expects { a < x < b }
         else if (expr[i] == '{') {
             i++;
-            isbounded = true;
-            while (expr[i] == ' ') i++;
+            fn.isbounded = true;
+
+            // --- Lower bound ---
+            while (i < expr.size() && expr[i] == ' ') i++; // skip spaces
+
             std::string lwb;
+            if (i < expr.size() && expr[i] == '-') lwb += expr[i++];
             while (i < expr.size() && (isdigit(expr[i]) || expr[i] == '.')) {
-                lwb = expr[i++];
+                lwb += expr[i++];
             }
-            fn.lb = atoi(lwb.c_str());
-            while (expr[i] != '<') i++;
-            if (expr[i + 1] == '=') fn.lb_inclusive = true; i++;
-            //skip  (space) x (space)
-            while ((expr[i] == ' ' || expr[i] == 'x') && i + 1 < expr.size()) i++;
-            if (i == expr.size() - 1) {
-                fn.ub = std::nan("");
-                fn.ub_inclusive = false;
-                break;
+            fn.lb = lwb.empty() ? -std::nan("") : std::atof(lwb.c_str());
+
+            // --- Expect "<" or "<=" ---
+            while (i < expr.size() && expr[i] == ' ') i++;
+            if (i < expr.size() && expr[i] == '<') {
+                if (i + 1 < expr.size() && expr[i + 1] == '=') {
+                    fn.lb_inclusive = true;
+                    i += 2; // skip "<="
+                }
+                else {
+                    fn.lb_inclusive = false;
+                    i++;    // skip "<"
+                }
             }
+
+            while (i < expr.size() && expr[i] == ' ') i++;
+            if (i < expr.size() && expr[i] == 'x') i++;
+
+            while (i < expr.size() && expr[i] == ' ') i++;
+            if (i < expr.size() && expr[i] == '<') {
+                if (i + 1 < expr.size() && expr[i + 1] == '=') {
+                    fn.ub_inclusive = true;
+                    i += 2;
+                }
+                else {
+                    fn.ub_inclusive = false;
+                    i++;
+                }
+            }
+
+            while (i < expr.size() && expr[i] == ' ') i++;
             std::string upb;
-            if (expr[i + 1] == '=') fn.ub_inclusive = true; i++;
+            if (i < expr.size() && expr[i] == '-') upb += expr[i++];
             while (i < expr.size() && (isdigit(expr[i]) || expr[i] == '.')) {
-                upb = expr[i++];
+                upb += expr[i++];
             }
+            fn.ub = upb.empty() ? std::nan("") : std::atof(upb.c_str());
+
+            while (i < expr.size() && expr[i] != '}') i++;
+            if (i < expr.size() && expr[i] == '}') i++;
+
+            std::cout << "Parsed: " << fn.lb << (fn.lb_inclusive ? " <= " : " < ") << "x" << (fn.ub_inclusive ? " <= " : " < ") << fn.ub << std::endl;
+
+            continue;
         }
+
+
         // Parentheses
         else if (expr[i] == '(' || expr[i] == ')') {
             // implicit multiply: e.g., "2(" or "x("
@@ -217,10 +252,10 @@ function func_parser::getfunc(const std::string &expression) {
     function finalfn = tokens_and_fn.fn;
 
     auto rpntokens = inftopost(tokens_and_fn.tokens);
-
-    if (finalfn.lb == 0 && finalfn.ub == 0) {
-        finalfn.lb = -10;
-        finalfn.ub = 10;
+    std::cout << finalfn.lb << " < x <  " << finalfn.ub << std::endl;
+    if (!finalfn.isbounded) {
+        finalfn.lb = -(GLfloat)parentgraph->xspan;
+        finalfn.ub = (GLfloat)parentgraph->xspan;
     }
 
     finalfn.func = buildAST(rpntokens),

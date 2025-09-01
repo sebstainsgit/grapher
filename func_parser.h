@@ -29,11 +29,11 @@ struct tokens_bounded {
 
 class func_parser
 {
+	const graph* parentgraph;
 	tokens_bounded tokenise(const std::string& expr);
 	std::vector<Token> inftopost(const std::vector<Token>&tokens);
 	ASTNode* buildAST(const std::vector<Token>& rpntokens);
 public:
-	const graph* parentgraph;
 	function getfunc(const std::string& expr);
 	func_parser(const graph* parent_graph) : parentgraph(parent_graph) {};
 };
