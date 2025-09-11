@@ -29,9 +29,9 @@
 const float epsilon = 0.001f;
 const float axisnormaloffset = 0.02f;
 const float titlebarheight = 32;
-const GLuint width = 900;
-const GLuint height = 900;
-const GLfloat samplingfrequency = 0.01f;
+//dictates numbeer of normals drawn
+const GLuint width = 1000;
+const GLuint height = 1000;
 
 const std::array<GLfloat, 3> BLACK = { 0.0f, 0.0f, 0.0f };
 const std::array<GLfloat, 3> WHITE = { 1.0f, 1.0f, 1.0f };
@@ -39,7 +39,6 @@ const std::array<GLfloat, 3> LIGHT_GREY = { 0.83f, 0.83f, 0.83f };
 const std::array<GLfloat, 3> RED = { 1.0f, 0.0f, 0.0f };
 const std::array<GLfloat, 3> GREEN = { 0.0f, 1.0f, 0.0f };
 const std::array<GLfloat, 3> BLUE = { 0.0f, 0.0f, 1.0f };
-
 
 static void GlClearError() 
 {
@@ -61,6 +60,8 @@ std::array<GLfloat, 3> randomColour() {
 
 int main()
 {
+	srand(time(NULL));
+
 	glfwInit();
 
 	glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
@@ -81,6 +82,7 @@ int main()
 	gladLoadGL();
 
 	glEnable(GL_MULTISAMPLE);
+	//glEnable(GL_DEPTH_TEST);
 
 	IMGUI_CHECKVERSION();
 	ImGui::CreateContext();
@@ -89,28 +91,30 @@ int main()
 	ImGui::StyleColorsDark();
 	ImGui_ImplGlfw_InitForOpenGL(window, true);
 	ImGui_ImplOpenGL3_Init("#version 330");
+
 	graph maingraph = graph(10, 10, width, height, WHITE, BLACK, LIGHT_GREY, RED);
-	auto f = func_parser(&maingraph);
-	auto fn = f.getfunc("x^2");
-	std::cout << fn.string_func;
 	maingraph.generateGraph();
-	//points are generated on creation of graph_object
-	graph_object lineVerts(&maingraph, samplingfrequency, BLUE, maingraph.fnparser.getfunc("x"), true);
 
+	graph::activeGraph = &maingraph;
+
+	glfwSetCursorPosCallback(window, graph::mouse_callback);
+	glfwSetKeyCallback(window, graph::key_callback);
+
+	graph_object line1(&maingraph, BLUE, maingraph.fnparser.getfunc("y = 1/x^2"), true);
+	graph_object line2(&maingraph, RED, maingraph.fnparser.getfunc("z = x"), true);
 	glLineWidth(2.0f);
-
 	glfwSwapInterval(1);
 
-	maingraph.shaderprogram.Activate();
+	maingraph.shader.Activate();
 
 	char buffer[128] = "";
+	std::string pendingexpr = "";
 
 	while (!glfwWindowShouldClose(window))
 	{
 		glClearColor(maingraph.backgroundColour[0], maingraph.backgroundColour[1], maingraph.backgroundColour[2], 1.0f);
 
-		glClear(GL_COLOR_BUFFER_BIT);
-
+		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 		maingraph.bindAndDraw();
 
 		ImGui_ImplOpenGL3_NewFrame();
@@ -121,13 +125,10 @@ int main()
 		ImGui::Text("You're also tuff twin");
 		maingraph.showlistimgui();
  
-		ImGui::InputText("= y", buffer, IM_ARRAYSIZE(buffer));
+		ImGui::InputText("##expr", buffer, IM_ARRAYSIZE(buffer));
 
 		if (ImGui::Button("Evaluate")) {
-			std::string expr(buffer);
-			function parsedfunc = maingraph.fnparser.getfunc(expr);
-			graph_object lineVerts(&maingraph, samplingfrequency, randomColour(), maingraph.fnparser.getfunc(expr), true);
-
+			pendingexpr = std::string(buffer);
 			//clear buffer
 			buffer[0] = '\0';
 		}
@@ -137,6 +138,12 @@ int main()
 		ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 		
 		glfwSwapBuffers(window);
+
+		if (!pendingexpr.empty()) {
+			function parsedfunc = maingraph.fnparser.getfunc(pendingexpr);
+			graph_object lineVerts(&maingraph, randomColour(), parsedfunc, true);
+			pendingexpr.clear();
+		}
 
 		glfwPollEvents();
 	}

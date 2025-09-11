@@ -1,6 +1,6 @@
 #include "graph.h"
 
-const enum Shaderfile { DEFAULT = 0 };
+graph* graph::activeGraph = nullptr;
 
 graph::graph(int span, int realwindowx, int realwindowy)
     : xspan(span),
@@ -11,10 +11,15 @@ graph::graph(int span, int realwindowx, int realwindowy)
     axesColour({ 0.0f, 0.0f, 0.0f }),
     gridColour({ 0.83f, 0.83f, 0.83f }),
     normalsColour({ 1.0f, 0.0f, 0.0f }),
-    shaderprogram(Shader(DEFAULT)),
     graph_objects(),
     todrawobjects(),
-    fnparser(this)
+    fnparser(this),
+    xMin(-span),
+    xMax(span),
+    yMin(-span),
+    yMax(span),
+    cam(0.0f, 0.0f, xspan),
+    proj(glm::ortho(xMin, xMax, yMin, yMax, -100.0f, 100.0f))
 {
 }
 
@@ -27,10 +32,15 @@ graph::graph(int xspan, int yspan, int realwindowx, int realwindowy)
     axesColour({0.0f, 0.0f, 0.0f}),
     gridColour({0.83f, 0.83f, 0.83f}),
     normalsColour({1.0f, 0.0f, 0.0f}),
-    shaderprogram(Shader(DEFAULT)),
     graph_objects(),
     todrawobjects(),
-    fnparser(this)
+    fnparser(this),
+    xMin(-xspan),
+    xMax(xspan),
+    yMin(-yspan),
+    yMax(yspan),
+    cam(0.0f, 0.0f, xspan),
+    proj(glm::ortho(xMin, xMax, yMin, yMax, -100.0f, 100.0f))
 {
 }
 
@@ -43,10 +53,15 @@ graph::graph(int xspan, int yspan, int realwindowx, int realwindowy, std::array<
     axesColour(axes),
     gridColour(grid),
     normalsColour(normals),
-    shaderprogram(Shader(DEFAULT)),
     graph_objects(),
     todrawobjects(),
-    fnparser(this)
+    fnparser(this),
+    xMin(-xspan),
+    xMax(xspan),
+    yMin(-yspan),
+    yMax(yspan),
+    cam(0.0f, 0.0f, xspan),
+    proj(glm::ortho(xMin, xMax, yMin, yMax, -100.0f, 100.0f))
 {
 }
 
@@ -71,12 +86,14 @@ void graph::removeFromDraw(graph_object& obj) {
 
 // Draw all objects in todrawobjects
 void graph::bindAndDraw() {
-    shaderprogram.Activate();
+    shader.Activate();
 
     for (auto objPtr : todrawobjects) {
         objPtr->object_VAO.Bind();
         //passes the color to the shader
-        shaderprogram.setColour(objPtr->colour);
+        shader.setColour(objPtr->colour);
+
+       shader.setMat4("projection", proj * view);
 
         glDrawArrays(objPtr->drawing_primitive, 0, objPtr->opengl_vertices.size() / 3);
 
@@ -91,7 +108,7 @@ void graph::deleteall() {
         objPtr->object_VAO.Delete();
         objPtr->object_VBO.Delete();
     }
-    shaderprogram.Delete();
+    shader.Delete();
 }
 
 void graph::updatecheckboxes() {
@@ -104,9 +121,97 @@ void graph::updatecheckboxes() {
 
 void graph::generateGraph() {
     //assignment is uneccesary as items are already added to the array so actual object does not need to change
-    graph_object::generateAxes(this, axesColour);
-    graph_object::generateNormals(this, xspan, gridColour);
+    graph_object::generateNormals(this, (GLfloat)xspan, gridColour);
+
     graph_object::generateNormals(this, (GLfloat)xspan / 50, normalsColour);
+
+    graph_object::generateAxes(this, axesColour);
+
+}
+
+void graph::regenerateAll() {
+    //goes grid, axes, normals then points as axes should be drawn over as should always be visible
+    graph_objects[0]->regenerate(false, true, (GLfloat)xspan);
+    //normals
+    graph_objects[1]->regenerate(false, false, (GLfloat)xspan / 50);
+    //axes
+    graph_objects[2]->regenerate(true, false, 0.0f);
+
+    // rebuild todrawobjects
+    todrawobjects.clear();
+    for (auto& obj : graph_objects) {
+        if (obj->isChecked())
+            todrawobjects.push_back(obj.get());
+    }
+}
+
+
+void graph::mouse_callback(GLFWwindow* window, double xpos, double ypos) {
+
+    ImGui_ImplGlfw_CursorPosCallback(window, xpos, ypos);
+
+    if (graph::activeGraph) {
+        graph::activeGraph->process_mouse(window, xpos, ypos);
+    }
+
+}
+
+void graph::key_callback(GLFWwindow* window, int key, int scancode, int action, int mods) {
+    ImGuiIO& io = ImGui::GetIO();
+
+    //lets imgui handle it first
+    ImGui_ImplGlfw_KeyCallback(window, key, scancode, action, mods);
+
+    if (!io.WantCaptureKeyboard && graph::activeGraph && (key == GLFW_KEY_X || key == GLFW_KEY_Y || key == GLFW_KEY_Z)) {
+        graph::activeGraph->process_key(window, key, scancode, action, mods);
+    }
+}
+
+
+void graph::process_key(GLFWwindow* window, int key, int scancode, int action, int mods) {
+    if (key == GLFW_KEY_X && action == GLFW_PRESS) {
+        view = cam.getViewFromDirection(0);
+    } else if (key == GLFW_KEY_Y && action == GLFW_PRESS) {
+        view = cam.getViewFromDirection(1);
+    } else if (key == GLFW_KEY_Z && action == GLFW_PRESS) {
+        view = cam.getViewFromDirection(2);
+    }
+    if (drawz) {
+        drawz = false;
+        regenerateAll();
+    }
+};
+
+//hacky
+void graph::process_mouse(GLFWwindow* window, double xpos, double ypos) {
+    ImGuiIO& io = ImGui::GetIO();
+
+    if (glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS && !io.WantCaptureMouse) {
+        if (!held_left_click) held_left_click =  true;
+
+        if (!drawz) {
+            drawz = true;
+            regenerateAll();
+        }
+
+        static double lastX = xpos;
+        static double lastY = ypos;
+
+        double dx = xpos - lastX;
+        double dy = ypos - lastY;
+
+        lastX = xpos;
+        lastY = ypos;
+
+        cam.processMouseDrag(dx, dy);
+        view = cam.getViewMatrix();
+    }
+    else {
+        if (held_left_click) {
+            held_left_click = false;
+            regenerateAll();
+        }
+    }
 }
 
 void graph::showlistimgui()
@@ -135,7 +240,7 @@ void graph::showlistimgui()
                 if (std::find(todrawobjects.begin(), todrawobjects.end(), obj.get()) == todrawobjects.end())
                     todrawobjects.push_back(obj.get());
             }
-            else                // remove from todrawobjects
+            else// remove from todrawobjects
  {
                 todrawobjects.erase(std::remove(todrawobjects.begin(), todrawobjects.end(), obj.get()), todrawobjects.end());
             }

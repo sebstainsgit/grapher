@@ -4,7 +4,7 @@
 std::unordered_map<std::string, double> constants = {
     {"pi", 3.141592653},
     {"e", 2.7182818284},
-    {"rad", 3.141592653 / 180}
+    {"rad", 3.141592653 / 180},
 };
 
 bool cyclethroughconstants(std::string name) {
@@ -29,8 +29,18 @@ bool rightAssociative(char op) {
 tokens_bounded func_parser::tokenise(const std::string& expr) {
     std::vector<Token> tokens;
     auto fn = function();
+    //uses to preprocess
+    int pos = 0;
 
-    for (size_t i = 0; i < expr.size();) {
+    while (pos < expr.size() && isspace(expr[pos])) pos++;
+
+    if (pos < expr.size() && (expr[pos] == 'x' || expr[pos] == 'y' || expr[pos] == 'z')) {
+        fn.output_variable = std::string(1, expr[pos]);
+        pos++;
+        while (pos < expr.size() && (expr[pos] == '=' || isspace(expr[pos]))) pos++;
+    }
+
+    for (size_t i = pos; i < expr.size();) {
         if (isspace(expr[i])) {
             i++;
             continue;
@@ -43,17 +53,23 @@ tokens_bounded func_parser::tokenise(const std::string& expr) {
             }
             tokens.push_back({ num, NUMBER });
 
-            if (i < expr.size() && (expr[i] == 'x' || expr[i] == '(' || isalpha(expr[i]))) {
+            if (i < expr.size() && (expr[i] == '(' || isalpha(expr[i]) || std::string(1, expr[i]) == fn.input_variable)) {
                 tokens.push_back({ "*", OPERATOR });
             }
         }
 
-        else if (expr[i] == 'x') {
+        else if (expr[i] == 'x' || expr[i] == 'y' || expr[i] == 'z') {
             if (!tokens.empty() &&
                 (tokens.back().type == NUMBER || tokens.back().type == VARIABLE || tokens.back().value == ")")) {
                 tokens.push_back({ "*", OPERATOR });
             }
-            tokens.push_back({ "x", VARIABLE });
+            auto variable = std::string(1, expr[i]);
+
+            tokens.push_back({variable, VARIABLE});
+            if (fn.input_variable.empty()) {
+                fn.input_variable = variable;
+            }
+
             i++;
         }
         // Operators
@@ -67,7 +83,7 @@ tokens_bounded func_parser::tokenise(const std::string& expr) {
             fn.isbounded = true;
 
             // --- Lower bound ---
-            while (i < expr.size() && expr[i] == ' ') i++; // skip spaces
+            while (i < expr.size() && expr[i] == ' ') i++; //skip spaces
 
             std::string lwb;
             if (i < expr.size() && expr[i] == '-') lwb += expr[i++];
@@ -138,12 +154,12 @@ tokens_bounded func_parser::tokenise(const std::string& expr) {
                 name += expr[i++];
             }
 
-            if (name == "x") {
+            if (name == fn.input_variable) {
                 if (!tokens.empty() &&
                     (tokens.back().type == NUMBER || tokens.back().value == ")" || tokens.back().type == VARIABLE)) {
                     tokens.push_back({ "*", OPERATOR });
                 }
-                tokens.push_back({ "x", VARIABLE });
+                tokens.push_back({ fn.input_variable, VARIABLE });
             }
             else if (cyclethroughconstants(name)) {
                 //insert implicit * if previous token was a number, variable, or ')'
@@ -204,7 +220,7 @@ std::vector<Token> func_parser::inftopost(const std::vector<Token>& tokens) {
                 output.push_back(ops.top()); ops.pop();
             }
             if (!ops.empty() && ops.top().value == "(") {
-                ops.pop(); // discard "("
+                ops.pop();
             }
             if (!ops.empty() && ops.top().type == FUNCTION) {
                 output.push_back(ops.top()); ops.pop();
@@ -223,7 +239,7 @@ ASTNode* func_parser::buildAST(const std::vector<Token>& rpn) {
             st.push(new NumberNode(std::stod(t.value)));
         }
         else if (t.type == VARIABLE) {
-            st.push(new VariableNode());
+            st.push(new VariableNode(t.value));
         }
         else if (t.type == OPERATOR) {
             // Pop right first, then left (stack is LIFO)
@@ -244,22 +260,27 @@ ASTNode* func_parser::buildAST(const std::vector<Token>& rpn) {
 function func_parser::getfunc(const std::string &expression) {
     std::string expr = expression;
     //preprocesses and removes y cause i write it sometimes and its annoying
-    expr.erase(0, expr.find_first_not_of(" \t"));
+    /*expr.erase(0, expr.find_first_not_of(" \t"));
     if (expr.rfind("y=", 0) == 0) expr = expr.substr(2);
-    else if (expr.rfind("y = ", 0) == 0) expr = expr.substr(4);
+    else if (expr.rfind("y = ", 0) == 0) expr = expr.substr(4);*/
 
     auto tokens_and_fn = tokenise(expr);
     function finalfn = tokens_and_fn.fn;
-
     auto rpntokens = inftopost(tokens_and_fn.tokens);
+
+
     std::cout << finalfn.lb << " < x <  " << finalfn.ub << std::endl;
+
     if (!finalfn.isbounded) {
         finalfn.lb = -(GLfloat)parentgraph->xspan;
         finalfn.ub = (GLfloat)parentgraph->xspan;
     }
 
+    if (finalfn.input_variable.empty()) finalfn.input_variable = "x";
+    if (finalfn.output_variable.empty()) finalfn.output_variable = "y";
+
     finalfn.func = buildAST(rpntokens),
-    finalfn.string_func = "y = " + expr;
+    finalfn.string_func = expr;
 
     return finalfn;
 }

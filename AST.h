@@ -20,6 +20,8 @@ struct function {
     bool lb_inclusive;
     GLfloat ub;
     bool ub_inclusive;
+    std::string input_variable;
+    std::string output_variable;
 };
 
 class NumberNode : public ASTNode {
@@ -33,7 +35,7 @@ class VariableNode : public ASTNode {
     std::string name;
 public:
     VariableNode() : name("x") {}
-    VariableNode(const std::string& n) : name(n) {}  // inline, done
+    VariableNode(const std::string& n) : name(n) {}
     double evaluate(double x) const override { return x; }
 };
 

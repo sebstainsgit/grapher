@@ -29,6 +29,8 @@ private:
 	}
 public:
 	const int id;
+	bool affected_by_regen;
+
 	std::vector<graph_vertex> vertex_objects;
 	std::vector<GLfloat> opengl_vertices;
 
@@ -40,25 +42,28 @@ public:
 	GLenum drawing_primitive;
 
 	function funcs;
-
+	//weird stuff with pointers means no const
 	graph* parentgraph;
 
 	bool checked = false;  // checkbox state
 
+	void regenerate(bool isAxis, bool isGrid, GLfloat offset);
 	bool isChecked() const { return checked; }
 	void setChecked(bool state) { checked = state; }
 	//whether to draw or not
-	objects_and_vertices generatePts(const graph* parentgraph, function fn, GLfloat samplingfreq);
+	objects_and_vertices generatePts(const graph* parentgraph, function fn);
 	bool operator==(const graph_object other) { return id == other.id;  };
 
 	static graph_object generateAxes(graph* parentgraph, std::array<GLfloat, 3> colour);
 	static graph_object generateNormals(graph* parentgraph, GLfloat axisNormalOffset, std::array<GLfloat, 3> colour);
+
+	std::vector<graph_vertex> getnormalVerts(GLfloat offset);
 	//now done on generation inside function
 	//static graph_object generatePoints(const graph* parentgraph, std::array<GLfloat, 3> colour);
 
 	graph_object() : id(generateID()), parentgraph(nullptr), drawing_primitive(GL_LINE_STRIP) {};
 	//this constructor used for user generated lines
-	graph_object(graph* parent_graph, const GLfloat samplingfreq, std::array<GLfloat, 3> colour, function linefuncs, bool addtodraw);
+	graph_object(graph* parent_graph, std::array<GLfloat, 3> colour, function linefuncs, bool addtodraw);
 	//this constructor used for axes and normals
 	graph_object(graph* parentgraph, std::vector<graph_vertex> vertex_objects, std::array<GLfloat, 3> colour);
 };

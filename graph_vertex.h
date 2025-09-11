@@ -3,20 +3,24 @@
 #include <GLFW/glfw3.h>
 
 #include "graph.h"
+#include <vector>
 #include <array>
+#include <string>
+#include <iostream>
 
 class graph;
 
 class graph_vertex {
 public:
 	std::array<GLfloat, 3> nominal_pos;
-	std::array<GLfloat, 3> graph_pos;
+	std::vector<GLfloat> opengl_point;
 
 	const graph* parentgraph;
 
-	graph_vertex(const graph* parent_graph,  std::array<GLfloat, 3> nominal_pos, std::array<GLfloat, 3> graph_pos) : nominal_pos(nominal_pos), graph_pos(graph_pos), parentgraph(parent_graph) {};
+	std::string input_v;
+	std::string output_v;
 
-	graph_vertex(const graph* parent_graph, std::array<GLfloat, 3> position, bool normalised);
-	
-	std::array<GLfloat, 3> scalecoords(std::array<GLfloat, 3> real_pos);
+	graph_vertex(const graph* parent_graph, std::string input_v, std::string output_v, std::array<GLfloat, 2> nom_2_dimensions);
+	graph_vertex(const graph* parent_graph, std::array<GLfloat, 3> nominal) : parentgraph(parent_graph), nominal_pos(nominal), opengl_point({ nominal[0], nominal[1], nominal[2] }) {};
+
 };

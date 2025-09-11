@@ -9,10 +9,11 @@ public:
 	// Reference ID of the Vertex Buffer Object
 	GLuint ID;
 	
-	VBO() = default;
+	VBO() {};
 	VBO(const void* vertices, GLsizeiptr size);
 
-	// Binds the VBO
+	void Update(const void* data, GLsizeiptr size);
+
 	void Bind() const;
 	// Unbinds the VBO
 	void Unbind() const;

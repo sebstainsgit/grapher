@@ -8,6 +8,10 @@ VBO::VBO(const void* data, GLsizeiptr size)
 	glBufferData(GL_ARRAY_BUFFER, size, data, GL_STATIC_DRAW);
 }
 
+void VBO::Update(const void* data, GLsizeiptr size) {
+	glBindBuffer(GL_ARRAY_BUFFER, ID);
+	glBufferData(GL_ARRAY_BUFFER, size, data, GL_STATIC_DRAW);
+}
 
 void VBO::Bind() const
 {
